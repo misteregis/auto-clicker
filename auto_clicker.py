@@ -41,7 +41,7 @@ class AutoClicker(QWidget):
 
         # Tipo de ação
         self.action_type = QComboBox()
-        self.action_type.addItems(["Clique do Mouse", "Tecla do Teclado"])
+        self.action_type.addItems(["Clique do mouse", "Tecla do teclado", "Ambos"])
 
         # Tecla para pressionar
         self.key_input = QLineEdit()
@@ -164,20 +164,23 @@ class AutoClicker(QWidget):
 
     def run_action(self):
         while self.running:
-            if self.action_type.currentIndex() == 0:
+            action_index = self.action_type.currentIndex()
+
+            # Clique do Mouse (0) ou Ambos (2)
+            if action_index == 0 or action_index == 2:
                 self.mouse_controller.click(mouse.Button.left)
-            else:
+
+            # Tecla do Teclado (1) ou Ambos (2)
+            if action_index == 1 or action_index == 2:
                 key_text = self.key_input.text().lower()
-                if not key_text:
-                    continue
+                if key_text:
+                    try:
+                        key = getattr(keyboard.Key, key_text)
+                    except AttributeError:
+                        key = key_text
 
-                try:
-                    key = getattr(keyboard.Key, key_text)
-                except AttributeError:
-                    key = key_text
-
-                self.keyboard_controller.press(key)
-                self.keyboard_controller.release(key)
+                    self.keyboard_controller.press(key)
+                    self.keyboard_controller.release(key)
 
             time.sleep(self.interval)
 
