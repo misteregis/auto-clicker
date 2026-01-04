@@ -5,9 +5,11 @@ import threading
 import time
 
 from pynput import keyboard, mouse
+from PyQt6.QtCore import Qt
 from PyQt6.QtWidgets import (
     QApplication,
     QComboBox,
+    QFrame,
     QHBoxLayout,
     QLabel,
     QLineEdit,
@@ -23,7 +25,7 @@ class AutoClicker(QWidget):
         super().__init__()
 
         self.setWindowTitle("Auto Clicker / Key Presser")
-        self.setFixedSize(380, 280)
+        self.setFixedSize(450, 520)
 
         self.running = False
         self.hotkey = keyboard.Key.f6
@@ -32,43 +34,221 @@ class AutoClicker(QWidget):
         self.mouse_controller = mouse.Controller()
         self.keyboard_controller = keyboard.Controller()
 
+        self.apply_windows11_style()
         self.build_ui()
         self.load_config()
+        self.update_ui_visibility(self.action_type.currentIndex())
         self.start_hotkey_listener()
 
+    def apply_windows11_style(self):
+        """Aplica o estilo moderno do Windows 11"""
+        self.setStyleSheet("""
+            QWidget {
+                background-color: #f3f3f3;
+                color: #202020;
+                font-family: 'Segoe UI', Arial, sans-serif;
+                font-size: 13px;
+            }
+
+            QLabel {
+                background-color: transparent;
+                color: #5f6368;
+                font-weight: 500;
+                padding: 2px 0px;
+            }
+
+            QLabel#titleLabel {
+                background-color: transparent;
+                color: #202020;
+                font-size: 20px;
+                font-weight: 600;
+                padding: 8px 0px;
+            }
+
+            QLabel#statusLabel {
+                background-color: #e8f0fe;
+                color: #0067c0;
+                border-radius: 8px;
+                padding: 12px 16px;
+                font-size: 14px;
+                font-weight: 600;
+            }
+
+            QLabel#statusLabel[running="true"] {
+                background-color: #e6f4ea;
+                color: #137333;
+            }
+
+            QLineEdit {
+                background-color: white;
+                border: 2px solid #e0e0e0;
+                border-radius: 8px;
+                padding: 8px 10px;
+                font-size: 13px;
+                color: #202020;
+            }
+
+            QLineEdit:focus {
+                border: 2px solid #0067c0;
+                background-color: white;
+            }
+
+            QLineEdit:disabled {
+                background-color: #f5f5f5;
+                color: #9e9e9e;
+                border: 2px solid #e8e8e8;
+            }
+
+            QComboBox {
+                background-color: white;
+                border: 2px solid #e0e0e0;
+                border-radius: 8px;
+                padding: 8px 10px;
+                padding-right: 35px;
+                font-size: 13px;
+                color: #202020;
+            }
+
+            QComboBox:hover {
+                border: 2px solid #b0b0b0;
+            }
+
+            QComboBox:focus {
+                border: 2px solid #0067c0;
+            }
+
+            QComboBox::drop-down {
+                subcontrol-origin: padding;
+                subcontrol-position: center right;
+                width: 30px;
+                border: none;
+                background: transparent;
+            }
+
+            QComboBox::down-arrow {
+                image: none;
+                width: 0;
+                height: 0;
+            }
+
+            QComboBox QAbstractItemView {
+                background-color: white;
+                border: 2px solid #e0e0e0;
+                border-radius: 8px;
+                selection-background-color: #e8f0fe;
+                selection-color: #0067c0;
+                padding: 4px;
+            }
+
+            QPushButton {
+                background-color: #0067c0;
+                color: white;
+                border: none;
+                border-radius: 8px;
+                padding: 10px 20px;
+                font-size: 13px;
+                font-weight: 600;
+            }
+
+            QPushButton:hover {
+                background-color: #0059b3;
+            }
+
+            QPushButton:pressed {
+                background-color: #004c99;
+            }
+
+            QFrame#card {
+                background-color: white;
+                border-radius: 12px;
+                border: 1px solid #e0e0e0;
+            }
+        """)
+
     def build_ui(self):
-        layout = QVBoxLayout()
+        main_layout = QVBoxLayout()
+        main_layout.setContentsMargins(20, 20, 20, 20)
+        main_layout.setSpacing(16)
+
+        # Título
+        title = QLabel("⚡ Auto Clicker")
+        title.setObjectName("titleLabel")
+        title.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        main_layout.addWidget(title)
+
+        # Card de configurações
+        config_card = QFrame()
+        config_card.setObjectName("card")
+        card_layout = QVBoxLayout()
+        card_layout.setContentsMargins(20, 10, 20, 20)
+        card_layout.setSpacing(6)
 
         # Tipo de ação
+        action_label = QLabel("Tipo de ação")
+        card_layout.addWidget(action_label)
+
         self.action_type = QComboBox()
-        self.action_type.addItems(["Clique do mouse", "Tecla do teclado", "Ambos"])
+        self.action_type.addItems(["🖱️ Clique do mouse", "⌨️ Tecla do teclado", "🎭 Ambos"])
+        card_layout.addWidget(self.action_type)
+
+        card_layout.addSpacing(8)
 
         # Botão do mouse
+        self.mouse_button_label = QLabel("Botão do mouse")
+        card_layout.addWidget(self.mouse_button_label)
+
         self.mouse_button = QComboBox()
         self.mouse_button.addItems(["Esquerdo", "Meio", "Direito"])
+        card_layout.addWidget(self.mouse_button)
+
+        card_layout.addSpacing(8)
 
         # Tecla para pressionar
+        self.key_label = QLabel("Tecla (quando aplicável)")
+        card_layout.addWidget(self.key_label)
+
         self.key_input = QLineEdit()
         self.key_input.setPlaceholderText("Ex: a, space, enter")
-        self.key_input.setDisabled(True)
+        card_layout.addWidget(self.key_input)
+
+        card_layout.addSpacing(8)
 
         # Intervalo
+        interval_label = QLabel("Intervalo (milissegundos)")
+        card_layout.addWidget(interval_label)
+
         self.interval_input = QLineEdit("100")
-        self.interval_input.setPlaceholderText("Intervalo em milissegundos")
+        self.interval_input.setPlaceholderText("Ex: 100")
+        card_layout.addWidget(self.interval_input)
+
+        card_layout.addSpacing(8)
 
         # Atalho
-        self.hotkey_input = QLineEdit("f6")
-        self.hotkey_input.setPlaceholderText("Tecla de atalho")
+        hotkey_label = QLabel("Tecla de atalho (iniciar/parar)")
+        card_layout.addWidget(hotkey_label)
 
-        self.set_hotkey_btn = QPushButton("Definir Atalho")
+        hotkey_layout = QHBoxLayout()
+        hotkey_layout.setSpacing(10)
+
+        self.hotkey_input = QLineEdit("f6")
+        self.hotkey_input.setPlaceholderText("Ex: f6")
+        hotkey_layout.addWidget(self.hotkey_input, 2)
+
+        self.set_hotkey_btn = QPushButton("Definir")
         self.set_hotkey_btn.clicked.connect(self.update_hotkey)
+        hotkey_layout.addWidget(self.set_hotkey_btn, 1)
+
+        card_layout.addLayout(hotkey_layout)
+
+        config_card.setLayout(card_layout)
+        main_layout.addWidget(config_card)
 
         # Status
-        self.status_label = QLabel("Status: Parado")
-
-        # Labels para mostrar/esconder
-        self.mouse_button_label = QLabel("Botão do mouse:")
-        self.key_label = QLabel("Tecla (se aplicável):")
+        self.status_label = QLabel("⏸️ Status: Parado")
+        self.status_label.setObjectName("statusLabel")
+        self.status_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self.status_label.setProperty("running", "false")
+        main_layout.addWidget(self.status_label)
 
         # Conectar eventos para salvar configurações
         self.action_type.currentIndexChanged.connect(self.update_ui_visibility)
@@ -77,24 +257,7 @@ class AutoClicker(QWidget):
         self.key_input.textChanged.connect(self.save_config)
         self.interval_input.textChanged.connect(self.save_config)
 
-        layout.addWidget(QLabel("Ação:"))
-        layout.addWidget(self.action_type)
-        layout.addWidget(self.mouse_button_label)
-        layout.addWidget(self.mouse_button)
-        layout.addWidget(self.key_label)
-        layout.addWidget(self.key_input)
-        layout.addWidget(QLabel("Intervalo (milissegundos):"))
-        layout.addWidget(self.interval_input)
-
-        hotkey_layout = QHBoxLayout()
-        hotkey_layout.addWidget(self.hotkey_input)
-        hotkey_layout.addWidget(self.set_hotkey_btn)
-
-        layout.addWidget(QLabel("Tecla de atalho (Iniciar/Parar):"))
-        layout.addLayout(hotkey_layout)
-        layout.addWidget(self.status_label)
-
-        self.setLayout(layout)
+        self.setLayout(main_layout)
 
     def load_config(self):
         if not os.path.exists(self.config_file):
@@ -153,7 +316,10 @@ class AutoClicker(QWidget):
         show_key = index == 1 or index == 2
         self.key_label.setVisible(show_key)
         self.key_input.setVisible(show_key)
-        self.key_input.setDisabled(not show_key)
+
+        # Ajustar altura da janela baseado na seleção
+        height = 576 if self.action_type.currentIndex() == 2 else 520
+        self.setFixedSize(450, height)
 
     def update_hotkey(self):
         key_name = self.hotkey_input.text().lower()
@@ -176,7 +342,10 @@ class AutoClicker(QWidget):
     def toggle(self):
         if self.running:
             self.running = False
-            self.status_label.setText("Status: Parado")
+            self.status_label.setText("⏸️ Status: Parado")
+            self.status_label.setProperty("running", "false")
+            self.status_label.setStyleSheet("")
+            self.apply_windows11_style()
         else:
             try:
                 self.interval = float(self.interval_input.text()) / 1000.0
@@ -185,7 +354,10 @@ class AutoClicker(QWidget):
                 return
 
             self.running = True
-            self.status_label.setText("Status: Executando")
+            self.status_label.setText("▶️ Status: Executando")
+            self.status_label.setProperty("running", "true")
+            self.status_label.setStyleSheet("")
+            self.apply_windows11_style()
             threading.Thread(target=self.run_action, daemon=True).start()
 
     def run_action(self):
