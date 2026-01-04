@@ -160,7 +160,7 @@ auto-clicker/
 
 ### Dependências
 
-- **PyQt5**: Interface gráfica
+- **PyQt6**: Interface gráfica
 - **pynput**: Controle de mouse e teclado
 
 ## ⚠️ Avisos Importantes

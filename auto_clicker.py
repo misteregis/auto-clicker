@@ -5,7 +5,7 @@ import threading
 import time
 
 from pynput import keyboard, mouse
-from PyQt5.QtWidgets import (
+from PyQt6.QtWidgets import (
     QApplication,
     QComboBox,
     QHBoxLayout,
@@ -186,4 +186,4 @@ if __name__ == "__main__":
     app = QApplication(sys.argv)
     window = AutoClicker()
     window.show()
-    sys.exit(app.exec_())
+    sys.exit(app.exec())
