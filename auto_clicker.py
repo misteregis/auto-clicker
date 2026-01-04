@@ -5,7 +5,7 @@ import threading
 import time
 
 from pynput import keyboard, mouse
-from PyQt6.QtCore import Qt
+from PyQt6.QtCore import Qt, QTimer
 from PyQt6.QtWidgets import (
     QApplication,
     QComboBox,
@@ -93,12 +93,6 @@ class AutoClicker(QWidget):
                 background-color: white;
             }
 
-            QLineEdit:disabled {
-                background-color: #f5f5f5;
-                color: #9e9e9e;
-                border: 2px solid #e8e8e8;
-            }
-
             QComboBox {
                 background-color: white;
                 border: 2px solid #e0e0e0;
@@ -158,6 +152,14 @@ class AutoClicker(QWidget):
                 background-color: #004c99;
             }
 
+            QLineEdit:disabled,
+            QComboBox:disabled,
+            QPushButton:disabled {
+                background-color: #f5f5f5;
+                color: #9e9e9e;
+                border: 2px solid #e8e8e8;
+            }
+
             QFrame#card {
                 background-color: white;
                 border-radius: 12px;
@@ -191,7 +193,11 @@ class AutoClicker(QWidget):
         self.action_type.addItems(["🖱️ Clique do mouse", "⌨️ Tecla do teclado", "🎭 Ambos"])
         card_layout.addWidget(self.action_type)
 
-        card_layout.addSpacing(8)
+        # Espaçador após tipo de ação
+        self.spacing_after_action = QWidget()
+        self.spacing_after_action.setFixedHeight(8)
+        self.spacing_after_action.setStyleSheet("background-color: transparent;")
+        card_layout.addWidget(self.spacing_after_action)
 
         # Botão do mouse
         self.mouse_button_label = QLabel("Botão do mouse")
@@ -201,7 +207,11 @@ class AutoClicker(QWidget):
         self.mouse_button.addItems(["Esquerdo", "Meio", "Direito"])
         card_layout.addWidget(self.mouse_button)
 
-        card_layout.addSpacing(8)
+        # Espaçador após botão do mouse
+        self.spacing_after_mouse = QWidget()
+        self.spacing_after_mouse.setFixedHeight(8)
+        self.spacing_after_mouse.setStyleSheet("background-color: transparent;")
+        card_layout.addWidget(self.spacing_after_mouse)
 
         # Tecla para pressionar
         self.key_label = QLabel("Tecla (quando aplicável)")
@@ -211,7 +221,11 @@ class AutoClicker(QWidget):
         self.key_input.setPlaceholderText("Ex: a, space, enter")
         card_layout.addWidget(self.key_input)
 
-        card_layout.addSpacing(8)
+        # Espaçador após tecla
+        self.spacing_after_key = QWidget()
+        self.spacing_after_key.setFixedHeight(8)
+        self.spacing_after_key.setStyleSheet("background-color: transparent;")
+        card_layout.addWidget(self.spacing_after_key)
 
         # Intervalo
         interval_label = QLabel("Intervalo (milissegundos)")
@@ -311,11 +325,13 @@ class AutoClicker(QWidget):
         show_mouse = index == 0 or index == 2
         self.mouse_button_label.setVisible(show_mouse)
         self.mouse_button.setVisible(show_mouse)
+        self.spacing_after_mouse.setVisible(show_mouse)
 
         # Mostrar tecla se for "Tecla do teclado" (1) ou "Ambos" (2)
         show_key = index == 1 or index == 2
         self.key_label.setVisible(show_key)
         self.key_input.setVisible(show_key)
+        self.spacing_after_key.setVisible(show_key)
 
         # Ajustar altura da janela baseado na seleção
         height = 576 if self.action_type.currentIndex() == 2 else 520
@@ -333,11 +349,21 @@ class AutoClicker(QWidget):
     def start_hotkey_listener(self):
         def on_press(key):
             if key == self.hotkey:
-                self.toggle()
+                # Usar QTimer para executar toggle na thread principal do Qt
+                QTimer.singleShot(0, self.toggle)
 
         listener = keyboard.Listener(on_press=on_press)
         listener.daemon = True
         listener.start()
+
+    def set_inputs_enabled(self, enabled):
+        """Habilita ou desabilita todos os inputs e botões de configuração"""
+        self.action_type.setEnabled(enabled)
+        self.mouse_button.setEnabled(enabled)
+        self.key_input.setEnabled(enabled)
+        self.interval_input.setEnabled(enabled)
+        self.hotkey_input.setEnabled(enabled)
+        self.set_hotkey_btn.setEnabled(enabled)
 
     def toggle(self):
         if self.running:
@@ -346,6 +372,7 @@ class AutoClicker(QWidget):
             self.status_label.setProperty("running", "false")
             self.status_label.setStyleSheet("")
             self.apply_windows11_style()
+            self.set_inputs_enabled(True)
         else:
             try:
                 self.interval = float(self.interval_input.text()) / 1000.0
@@ -353,21 +380,31 @@ class AutoClicker(QWidget):
                 QMessageBox.warning(self, "Erro", "Intervalo inválido")
                 return
 
-            self.running = True
+            # Armazenar os valores dos widgets antes de iniciar a thread
+            # Isso evita problemas de acesso a widgets de outra thread
+            self.cached_action_index = self.action_type.currentIndex()
+            self.cached_mouse_button_index = self.mouse_button.currentIndex()
+            self.cached_key_text = self.key_input.text().lower()
+
+            # Atualizar UI ANTES de iniciar a thread para evitar conflitos
             self.status_label.setText("▶️ Status: Executando")
             self.status_label.setProperty("running", "true")
             self.status_label.setStyleSheet("")
             self.apply_windows11_style()
+            self.set_inputs_enabled(False)
+
+            self.running = True
             threading.Thread(target=self.run_action, daemon=True).start()
 
     def run_action(self):
         while self.running:
-            action_index = self.action_type.currentIndex()
+            # Usar os valores armazenados em cache ao invés de acessar os widgets
+            action_index = self.cached_action_index
 
             # Clique do Mouse (0) ou Ambos (2)
             if action_index == 0 or action_index == 2:
                 # Determinar qual botão do mouse usar
-                mouse_button_index = self.mouse_button.currentIndex()
+                mouse_button_index = self.cached_mouse_button_index
                 if mouse_button_index == 0:
                     button = mouse.Button.left
                 elif mouse_button_index == 1:
@@ -379,7 +416,7 @@ class AutoClicker(QWidget):
 
             # Tecla do Teclado (1) ou Ambos (2)
             if action_index == 1 or action_index == 2:
-                key_text = self.key_input.text().lower()
+                key_text = self.cached_key_text
                 if key_text:
                     try:
                         key = getattr(keyboard.Key, key_text)
