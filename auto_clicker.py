@@ -6,6 +6,7 @@ import time
 
 from pynput import keyboard, mouse
 from PyQt6.QtCore import Qt, QTimer
+from PyQt6.QtGui import QCloseEvent
 from PyQt6.QtWidgets import (
     QApplication,
     QComboBox,
@@ -307,6 +308,12 @@ class AutoClicker(QWidget):
             except AttributeError:
                 self.hotkey = keyboard.Key.f6
 
+            # Carregar posição da janela
+            window_x = settings.getint("window_x", -1)
+            window_y = settings.getint("window_y", -1)
+            if window_x >= 0 and window_y >= 0:
+                self.move(window_x, window_y)
+
     def save_config(self):
         config = configparser.ConfigParser()
         config["Settings"] = {
@@ -314,11 +321,19 @@ class AutoClicker(QWidget):
             "mouse_button": str(self.mouse_button.currentIndex()),
             "key": self.key_input.text(),
             "interval": self.interval_input.text(),
-            "hotkey": self.hotkey_input.text()
+            "hotkey": self.hotkey_input.text(),
+            "window_x": str(self.x()),
+            "window_y": str(self.y())
         }
 
         with open(self.config_file, "w") as f:
             config.write(f)
+
+    def closeEvent(self, a0: QCloseEvent | None):
+        """Salva a posição da janela ao fechar"""
+        self.save_config()
+        if a0:
+            a0.accept()
 
     def update_ui_visibility(self, index):
         # Mostrar botão do mouse se for "Clique do mouse" (0) ou "Ambos" (2)

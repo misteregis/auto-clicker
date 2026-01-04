@@ -161,3 +161,4 @@ cython_debug/
 
 # Auto Clicker configuration
 auto_clicker.ini
+.vscode/
