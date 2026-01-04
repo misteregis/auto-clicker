@@ -23,7 +23,7 @@ class AutoClicker(QWidget):
         super().__init__()
 
         self.setWindowTitle("Auto Clicker / Key Presser")
-        self.setFixedSize(380, 230)
+        self.setFixedSize(380, 280)
 
         self.running = False
         self.hotkey = keyboard.Key.f6
@@ -42,6 +42,10 @@ class AutoClicker(QWidget):
         # Tipo de ação
         self.action_type = QComboBox()
         self.action_type.addItems(["Clique do mouse", "Tecla do teclado", "Ambos"])
+
+        # Botão do mouse
+        self.mouse_button = QComboBox()
+        self.mouse_button.addItems(["Esquerdo", "Meio", "Direito"])
 
         # Tecla para pressionar
         self.key_input = QLineEdit()
@@ -62,17 +66,22 @@ class AutoClicker(QWidget):
         # Status
         self.status_label = QLabel("Status: Parado")
 
+        # Labels para mostrar/esconder
+        self.mouse_button_label = QLabel("Botão do mouse:")
+        self.key_label = QLabel("Tecla (se aplicável):")
+
         # Conectar eventos para salvar configurações
-        self.action_type.currentIndexChanged.connect(
-            lambda i: self.key_input.setDisabled(i == 0)
-        )
+        self.action_type.currentIndexChanged.connect(self.update_ui_visibility)
         self.action_type.currentIndexChanged.connect(self.save_config)
+        self.mouse_button.currentIndexChanged.connect(self.save_config)
         self.key_input.textChanged.connect(self.save_config)
         self.interval_input.textChanged.connect(self.save_config)
 
         layout.addWidget(QLabel("Ação:"))
         layout.addWidget(self.action_type)
-        layout.addWidget(QLabel("Tecla (se aplicável):"))
+        layout.addWidget(self.mouse_button_label)
+        layout.addWidget(self.mouse_button)
+        layout.addWidget(self.key_label)
         layout.addWidget(self.key_input)
         layout.addWidget(QLabel("Intervalo (milissegundos):"))
         layout.addWidget(self.interval_input)
@@ -101,6 +110,10 @@ class AutoClicker(QWidget):
             action_index = settings.getint("action_type", 0)
             self.action_type.setCurrentIndex(action_index)
 
+            # Carregar botão do mouse
+            mouse_button_index = settings.getint("mouse_button", 0)
+            self.mouse_button.setCurrentIndex(mouse_button_index)
+
             # Carregar tecla
             key_text = settings.get("key", "")
             self.key_input.setText(key_text)
@@ -121,6 +134,7 @@ class AutoClicker(QWidget):
         config = configparser.ConfigParser()
         config["Settings"] = {
             "action_type": str(self.action_type.currentIndex()),
+            "mouse_button": str(self.mouse_button.currentIndex()),
             "key": self.key_input.text(),
             "interval": self.interval_input.text(),
             "hotkey": self.hotkey_input.text()
@@ -128,6 +142,18 @@ class AutoClicker(QWidget):
 
         with open(self.config_file, "w") as f:
             config.write(f)
+
+    def update_ui_visibility(self, index):
+        # Mostrar botão do mouse se for "Clique do mouse" (0) ou "Ambos" (2)
+        show_mouse = index == 0 or index == 2
+        self.mouse_button_label.setVisible(show_mouse)
+        self.mouse_button.setVisible(show_mouse)
+
+        # Mostrar tecla se for "Tecla do teclado" (1) ou "Ambos" (2)
+        show_key = index == 1 or index == 2
+        self.key_label.setVisible(show_key)
+        self.key_input.setVisible(show_key)
+        self.key_input.setDisabled(not show_key)
 
     def update_hotkey(self):
         key_name = self.hotkey_input.text().lower()
@@ -168,7 +194,16 @@ class AutoClicker(QWidget):
 
             # Clique do Mouse (0) ou Ambos (2)
             if action_index == 0 or action_index == 2:
-                self.mouse_controller.click(mouse.Button.left)
+                # Determinar qual botão do mouse usar
+                mouse_button_index = self.mouse_button.currentIndex()
+                if mouse_button_index == 0:
+                    button = mouse.Button.left
+                elif mouse_button_index == 1:
+                    button = mouse.Button.middle
+                else:
+                    button = mouse.Button.right
+
+                self.mouse_controller.click(button)
 
             # Tecla do Teclado (1) ou Ambos (2)
             if action_index == 1 or action_index == 2:
